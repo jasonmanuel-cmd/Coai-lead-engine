@@ -1,5 +1,5 @@
 # PROJECT MEMORY — COAI Lead Engine (coaihq.online)
-_Last updated: 2026-10-14 — full SaaS launch session. Read this before any future work on the project._
+_Last updated: 2026-11-28 (audit + Night Ops). Originally written 2026-10-14. Read this before any future work on the project. Newest notes are at the bottom._
 
 ## What this product is
 A SaaS lead-generation tool: scans any city + industry via live Google Maps data (server-side key, never exposed), scores leads, extracts contacts, generates AI outreach (emails/call scripts/texts), CRM pipeline + CSV export + webhooks. Owned by Chaotically Organized AI, LLC (jason / chaoticallyorganizedai@gmail.com).
@@ -21,8 +21,8 @@ A SaaS lead-generation tool: scans any city + industry via live Google Maps data
 
 ## Stripe (live account acct_1ScKln0u37S56JoG — "Chaotically Organized AI")
 - Products: Starter `prod_VRMMwVPzsShgeX`, Pro `prod_VRMM8OUoZKRcXv`
-- Prices: Starter `price_1UQTeN0u37S56JoGNneLXFfb` ($49/mo), Pro `price_1UQTeN0u37S56JoGmXYJ5Cqh` ($99/mo, old; replace with the new $199 price id)
-- Shareable payment links: Starter https://buy.stripe.com/fZu9ALfHH86z1Cy7kP5c401 · Pro https://buy.stripe.com/eVqaEPdzzcmPa9420v5c402
+- Prices: Starter `price_1UQTeN0u37S56JoGNneLXFfb` ($49/mo), Pro `price_1UQTeN0u37S56JoGmXYJ5Cqh` ($99/mo, OLD; STRIPE_PRICE_PRO must be switched to a new $199 price id or Pro checkout stays refused)
+- Shareable payment links: Starter https://buy.stripe.com/fZu9ALfHH86z1Cy7kP5c401 · Pro: TODO create a $199 link (the old $99 link is retired; a buyer on it would pay $99 and be recorded as Starter)
 - Webhook event destination `we_1UQXE30u37S56JoGPSWwQXXZ` (Workbench-style): URL = `https://coaihq.online/api/stripe-webhook?secret=<STRIPE_WEBHOOK_URL_SECRET>`, events: checkout.session.completed, customer.subscription.updated, customer.subscription.deleted, invoice.payment_failed — status enabled, livemode ✅
 - Customer portal: ACTIVE. Portal login link: https://billing.stripe.com/p/login/5kQ3cn3YZ4Una948oT5c400
 - Stripe account uses the new **Workbench** UI (events selected BEFORE the URL when creating destinations)
@@ -88,3 +88,23 @@ Still open (deliberately not built): email verification on signup, demo video em
 - Stripe: real `current_period_end` from the subscription (was NOW()+1 month).
 - Removed hardcoded `COAIGODMODE2026` from Python/YAML (use env). **Rotate it anywhere it was real.** `.env.example` added.
 - Still open: Stripe raw-body signature verification (needs bodyParser off), redirect-based SSRF, unsubscribe is reply-based (no hosted link).
+
+## Nov 2026: what changed (PRs #8 to #16)
+- The Oct 19 merge (685aba0) left `api/stripe-webhook.js` broken (HTTP 500), so paid checkouts did not activate plans. Fixed Nov 7 (#8).
+- Free tier is now **50 API calls** (one full scan). Pro is **$199**; checkout refuses if the Stripe price behind `STRIPE_PRICE_PRO` does not charge $199 (#13).
+- Funnel tracking with UTM tags (`lib/events.js`); owner controls only at `/app?owner=1`.
+- Metering: email lookups and AI messages cost 1 call each; discovery/audit are owner-only; the four hourly orchestrator crons are removed from `vercel.json` (#9).
+- **Night Ops** (#14 to #16): a separate pipeline for Jay's own web-building outreach in Bakersfield. Own Neon database `coai-nightops` (`NIGHTOPS_DATABASE_URL`). Crons at 08:15 / 08:30 / 08:40 UTC: harvest, contact finding, follow-up **drafts** (never sends). `NIGHTOPS_RUN_SECRET` allows manual runs. An outside routine reads the rows at 1:43 AM Pacific. See `docs/nightops-build-track.md`.
+
+## Audit 2026-11-28 (branch `fixes/audit-2026-11-28`)
+Fixed in code: security headers were silently ignored (`headers` is dropped when `routes` is used) and are now set by a `continue: true` route; `.gitattributes` forces `sql/nightops.sql` to LF (Windows checkouts were converting it to CRLF, which failed one `npm test` case; the committed file was already LF); AI outreach now charges a call only when the AI produced a message; docs refreshed.
+
+Owner steps still open (cannot be done from code):
+1. Stripe: create the $199 Pro price and payment link, set `STRIPE_PRICE_PRO`, redeploy. Confirm the webhook includes `customer.subscription.created` and that recent deliveries return 200.
+2. Domain: `coaihq.online` 307-redirects to `www.coaihq.online`, but canonical tags, sitemap, og tags, JSON-LD and the documented Stripe webhook URL all use the apex. Stripe does not follow redirects. Make the apex primary in Vercel (www redirects to apex), or move everything to www.
+3. Secrets: `COAIGODMODE2026` is in public git history (repo is public). Rotate `APP_PASSWORD`, `ANTHROPIC_API_KEY`, `SENTRY_AUTH_TOKEN`; re-save as Sensitive.
+4. Google spend: set a billing budget alert and a daily quota on the Places key (free signups get 50 calls each with no email verification; the in-memory rate limit is per serverless instance).
+5. Remove `NIGHTOPS_KEY` (env var and the unmetered branch in `api/search.js`) once the Night Ops routine is confirmed to read from Neon only.
+6. Check the first Night Ops run: `nightops_runs` row for 2026-11-28.
+
+Known, not fixed: a failed payment (`past_due`) removes the plan at once while Stripe retries for days; `/api/scrape` checks only the first URL against the SSRF guard (not each redirect hop); `/api/track` accepts unauthenticated pageview writes; the 7 `SENTRY_*` env vars are unused by the code.

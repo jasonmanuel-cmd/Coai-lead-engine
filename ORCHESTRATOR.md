@@ -1,5 +1,7 @@
 # Lead Orchestrator — Autonomous Lead Pipeline
 
+> **Status (2026-11-28): these four hourly crons are OFF.** They were removed from `vercel.json` on 2026-11-08 (they sent cold email from the same Gmail account that sends password resets). The routes still exist and can be run by hand with `Authorization: Bearer <CRON_SECRET>`. The only scheduled jobs today are the three Night Ops crons; see `docs/nightops-build-track.md` and `PROJECT-MEMORY.md`.
+
 The orchestrator is a fully autonomous system that discovers, qualifies, and reaches out to leads on an hourly schedule.
 
 ## Architecture

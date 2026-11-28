@@ -33,6 +33,7 @@
     { "src": "sitemap.xml",     "use": "@vercel/static" }
   ],
   "routes": [
+    { "src": "/(.*)", "headers": { "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin", "X-Frame-Options": "DENY", "Permissions-Policy": "camera=(), microphone=(), geolocation=()" }, "continue": true },
     { "src": "/", "dest": "/landing.html" },
     { "src": "/app", "dest": "/index.html" },
     { "src": "/api/search",   "dest": "/api/search.js"   },
@@ -59,17 +60,5 @@
     { "src": "/sitemap.xml", "dest": "/sitemap.xml" },
     { "src": "/og-image.png", "dest": "/og-image.png" },
     { "src": "/(.*)",         "dest": "/index.html"      }
-  ],
-  "headers": [
-    {
-      "source": "/(.*)",
-      "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" },
-        { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains; preload" }
-      ]
-    }
   ]
 }
