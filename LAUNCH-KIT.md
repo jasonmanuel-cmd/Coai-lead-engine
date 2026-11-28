@@ -5,7 +5,7 @@ Starter $49/mo (1,500 calls ≈ 30+ full scans) · Pro $199/mo (5,000 calls ≈ 
 
 **Payment links (sell anywhere, even in DMs):**
 - Starter: https://buy.stripe.com/fZu9ALfHH86z1Cy7kP5c401
-- Pro: https://buy.stripe.com/eVqaEPdzzcmPa9420v5c402
+- Pro: (create a new **$199/mo** payment link in Stripe, then paste it here. The old $99 link is retired: do not share it)
 - ⚠️ Buyers MUST use the same email as their COAI account so the upgrade attaches automatically.
 
 ---

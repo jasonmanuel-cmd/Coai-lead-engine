@@ -1,13 +1,13 @@
 # Run COAI LEADS (coaihq.online)
 
-Live site: **https://coaihq.online** (Vercel project `coai-leads`, auto-deploys on `git push`).
+Live site: **https://coaihq.online** (Vercel project `coaileads`, no hyphen; auto-deploys on `git push`).
 
 ## 💳 SaaS mode (v2.2) — accounts + subscriptions
 
-Customers now sign up with email/password (10 free scans/mo) and upgrade via **Stripe or Square**:
+Customers now sign up with email/password (50 free API calls/mo) and upgrade via **Stripe or Square**:
 - **Starter — $49/mo** → 1,500 API calls/month
 - **Pro — $199/mo** → 5,000 API calls/month
-- Free tier: 10 API calls/month (no card needed — enough to demo the product)
+- Free tier: 50 API calls/month (no card needed; enough for one full scan)
 - The owner's `APP_PASSWORD` (sidebar "Owner key") still works with unlimited access.
 - The provider is chosen automatically per plan: if a Stripe price ID is set → Stripe Checkout; else if a Square plan variation is set → Square payment link. Both can coexist.
 
@@ -26,7 +26,7 @@ Customers now sign up with email/password (10 free scans/mo) and upgrade via **S
    - Pro: product `prod_VRMM8OUoZKRcXv`, price **`price_1UQTeN0u37S56JoGmXYJ5Cqh`** ($99/mo recurring, old: keeps existing Pro subscribers; new $199 price must be created and set as `STRIPE_PRICE_PRO`)
    - Shareable payment links (for posting/sending directly):
      - Starter: https://buy.stripe.com/fZu9ALfHH86z1Cy7kP5c401
-     - Pro: https://buy.stripe.com/eVqaEPdzzcmPa9420v5c402
+     - Pro: (create a new **$199/mo** payment link in Stripe, then paste it here. The old $99 link is retired: do not share it)
    **OR/AND Square** — create subscription plans in Square (Dashboard → Items → Subscriptions): Starter $49/mo, Pro $199/mo, copy the plan variation IDs (`SQUARE_PLAN_VARIATION_*`).
 3. **Vercel env vars** (Dashboard → Settings → Environment Variables):
    - `DATABASE_URL` — already used by cron/stats; required for accounts. If not set, create a free Postgres (Neon/Vercel Postgres) and set it.

@@ -183,8 +183,6 @@ module.exports = async function handler(req, res) {
   const prompt = buildPrompt(lead, type, sender && typeof sender === 'object' ? sender : {});
 
   // Each AI message counts as 1 call against the monthly quota.
-  await recordUsage(caller.id, 1, 'ai_outreach');
-
   try {
     let message;
     switch (provider) {
@@ -200,6 +198,10 @@ module.exports = async function handler(req, res) {
     }
 
     if (!message) throw new Error('No message generated');
+
+    // Charge the call only when the AI actually produced a message; a provider
+    // error falls back to the static template and costs the customer nothing.
+    await recordUsage(caller.id, 1, 'ai_outreach');
 
     return res.status(200).json({ message, provider, aiGenerated: true });
   } catch (err) {
