@@ -6,7 +6,7 @@
 CREATE TABLE IF NOT EXISTS nightly_leads (
   id              BIGSERIAL PRIMARY KEY,
   night_date      DATE        NOT NULL,              -- Pacific date of the run
-  lead_group      TEXT        NOT NULL,              -- trades | beauty | pro | food
+  lead_group      TEXT        NOT NULL,              -- trades | beauty | pro | food | services
   category        TEXT,                              -- slug, e.g. electricians
   business_name   TEXT        NOT NULL,
   phone           TEXT,
@@ -51,6 +51,11 @@ CREATE TABLE IF NOT EXISTS nightops_runs (
 ALTER TABLE nightly_leads ADD COLUMN IF NOT EXISTS site_kind   TEXT;
 ALTER TABLE nightly_leads ADD COLUMN IF NOT EXISTS track       TEXT;
 ALTER TABLE nightly_leads ADD COLUMN IF NOT EXISTS build_score INTEGER;
+
+-- ---- Search area (v2 plan) ---------------------------------------------------
+-- Which circle found the place first tonight: a town name, or a Bakersfield
+-- circle such as "Bakersfield NE". Lets the routine measure yield per town.
+ALTER TABLE nightly_leads ADD COLUMN IF NOT EXISTS area TEXT;
 
 -- ---- Contact finding (api/cron-nightops-contacts.js) ------------------------
 -- Filled after the pull from the business's own site: no Google calls.

@@ -94,12 +94,20 @@ businesses from Google Maps and writes them to the **Night Ops database**
 The routine reads the rows with SQL over its Neon connector, so no API key ever
 goes into the routine's prompt. Schema: `sql/nightops.sql`.
 
-- Rotation by date: trades → beauty → pro → food (2026-11-28 = food). Override a
-  manual run with `?group=`.
-- Cost: ≤ 18 Nearby Search pages + 1 geocode per night, and at most **250**
-  Place Details calls (`NIGHTOPS_MAX_DETAILS` can only lower it). Places pulled on
-  an earlier night are written as `seen` with no Details call; past the cap they
-  are written as `capped`.
+- Rotation by date. Until 2026-12-06: trades → beauty → pro → food, one 15 km
+  circle around Bakersfield. From 2026-12-07 (`PLAN_V2_FROM`): trades → beauty →
+  pro → food → **services** (HVAC, plumbing, cleaning, movers, towing, smog,
+  tires, auto body, tree service), searched in **2 nearby 661 towns** (Delano,
+  Tehachapi, Shafter, Wasco, Arvin, Taft, McFarland, Lamont; a new pair each
+  night) and then **5 smaller Bakersfield circles**. Google returns at most 60
+  results per search, so one big circle kept returning the same top 60. Each
+  row's `area` says which circle found it. Override a manual run with `?group=`.
+- Cost: at most **150** search calls a night, geocodes included
+  (`NIGHTOPS_MAX_SEARCH` can only lower it), which keeps a month inside Google's
+  5,000 free Nearby Search calls; at most **250** Place Details calls
+  (`NIGHTOPS_MAX_DETAILS` can only lower it). Places pulled on an earlier night
+  are written as `seen` with no Details call; past the cap they are written as
+  `capped` and fetched on a later night.
 - Env (Production): `CRON_SECRET`, `GOOGLE_PLACES_API_KEY`, `NIGHTOPS_DATABASE_URL`.
 - Manual run: `curl -H "Authorization: Bearer $CRON_SECRET" https://coaihq.online/api/cron-nightops`
 - Tests: `npm test` (no network, no database).

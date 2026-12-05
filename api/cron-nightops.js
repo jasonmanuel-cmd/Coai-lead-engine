@@ -8,11 +8,13 @@
 // Auth: Vercel's CRON_SECRET pattern (lib/cron-auth.js). Vercel sends
 // `Authorization: Bearer <CRON_SECRET>`; unset secret = every call refused.
 // Manual run: the same header (or ?secret=), with CRON_SECRET or the
-// route-only NIGHTOPS_RUN_SECRET. Optional ?group=trades|beauty|pro|food and
-// ?max=N (Place Details cap for this run; can only lower it).
+// route-only NIGHTOPS_RUN_SECRET. Optional ?group=trades|beauty|pro|food|services
+// and ?max=N (Place Details cap for this run; can only lower it). The areas
+// searched come from the date (lib/nightops.js areasForNight).
 //
 // Env: CRON_SECRET, GOOGLE_PLACES_API_KEY, NIGHTOPS_DATABASE_URL,
 //      NIGHTOPS_MAX_DETAILS (optional; can only lower the 250 ceiling),
+//      NIGHTOPS_MAX_SEARCH (optional; can only lower the 150 search-call ceiling),
 //      NIGHTOPS_RUN_SECRET (optional; opens this route only, for manual runs).
 
 const N = require('../lib/nightops');
@@ -34,8 +36,8 @@ module.exports = async function handler(req, res) {
   const started = Date.now();
   const nightDate = N.pacificDate(new Date(started));
   const override = req.query && req.query.group;
-  if (override && !N.ROTATION.includes(override)) {
-    return res.status(400).json({ error: `group must be one of ${N.ROTATION.join(', ')}` });
+  if (override && !N.ALL_GROUPS.includes(override)) {
+    return res.status(400).json({ error: `group must be one of ${N.ALL_GROUPS.join(', ')}` });
   }
   const group = override || N.groupForNight(nightDate);
   let cap = N.maxDetails();
@@ -59,6 +61,7 @@ module.exports = async function handler(req, res) {
         nightDate,
         group,
         maxDetails: cap,
+        maxSearch: N.maxSearch(),
         deadlineMs: started + TIME_BUDGET_MS,
       }
     );
