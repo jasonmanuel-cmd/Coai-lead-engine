@@ -64,11 +64,11 @@ function fakeDb({ prior = [], tonight = [], onlyCapped = [] } = {}) {
     }
     if (/INSERT INTO nightly_leads/.test(text)) {
       let n = 0;
-      for (let i = 0; i < params.length; i += 17) {
-        const p = params.slice(i, i + 17);
+      for (let i = 0; i < params.length; i += 18) {
+        const p = params.slice(i, i + 18);
         if (rows.some((r) => r.place_id === p[8])) continue; // ON CONFLICT DO NOTHING
         rows.push({ night_date: p[0], lead_group: p[1], category: p[2], business_name: p[3],
-          phone: p[4], website: p[5], address: p[6], locality: p[7], place_id: p[8], status: p[13], site_kind: p[14], track: p[15], build_score: p[16] });
+          phone: p[4], website: p[5], address: p[6], locality: p[7], place_id: p[8], status: p[13], site_kind: p[14], track: p[15], build_score: p[16], area: p[17] });
         n++;
       }
       return { rowCount: n, rows: [] };
@@ -99,7 +99,8 @@ test('rotation matches Night Ops history and state.json', () => {
   assert.strictEqual(N.groupForNight('2026-11-27'), 'pro');    // night 6
   assert.strictEqual(N.groupForNight('2026-11-28'), 'food');   // state.json next_index 3
   assert.strictEqual(N.groupForNight('2026-11-29'), 'trades');
-  assert.strictEqual(N.groupForNight('2027-03-14'), N.ROTATION[(3 + 106) % 4]);
+  assert.strictEqual(N.groupForNight('2026-12-06'), N.ROTATION[(3 + 8) % 4]); // last v1 night
+  assert.strictEqual(N.groupForNight('2027-03-14'), N.ROTATION_V2[97 % 5]);  // v2 from 2026-12-07
 });
 
 test('night date is the Pacific calendar date at cron time, PST and PDT', () => {
@@ -117,7 +118,7 @@ test('details cap can be lowered by env but never raised past 250', () => {
 test('inlined schema matches sql/nightops.sql', () => {
   const file = fs.readFileSync(path.join(__dirname, '..', 'sql', 'nightops.sql'), 'utf8');
   assert.deepStrictEqual(N.schemaStatements(), N.schemaStatements(file));
-  assert.strictEqual(N.schemaStatements().length, 16);
+  assert.strictEqual(N.schemaStatements().length, 17);
 });
 
 // ---- the harvest -----------------------------------------------------------
@@ -261,4 +262,83 @@ test('harvest tags each new lead with a track and scores the build leads', async
     else assert.strictEqual(r.build_score, null);
   }
   assert.strictEqual(s.tracks.audit + s.tracks.build, fresh.length);
+});
+
+// ---- v2 plan: more circles, towns, a fifth group ---------------------------
+
+test('v1 plan runs unchanged before the v2 start date', () => {
+  assert.strictEqual(N.groupForNight('2026-12-06'), 'food');
+  const a = N.areasForNight('2026-12-06');
+  assert.strictEqual(a.length, 1);
+  assert.strictEqual(a[0].radius, 15000);
+});
+
+test('v2 rotation picks up where v1 would be and adds services', () => {
+  // v1 on 2026-12-07 would have run trades; v2 starts there.
+  const v1 = N.ROTATION[(3 + 9) % 4];
+  assert.strictEqual(v1, 'trades');
+  assert.deepStrictEqual(
+    ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12'].map(N.groupForNight),
+    ['trades', 'beauty', 'pro', 'food', 'services', 'trades']);
+  assert.ok(N.ALL_GROUPS.every((g) => N.CATS[g]), 'every group has categories');
+});
+
+test('v2 searches 2 towns then 5 Bakersfield circles, and every town meets every group', () => {
+  const a = N.areasForNight('2026-12-07');
+  assert.deepStrictEqual(a.map((x) => x.name),
+    ['Delano', 'Tehachapi', 'Bakersfield NW', 'Bakersfield NE', 'Bakersfield SW', 'Bakersfield SE', 'Bakersfield']);
+  assert.strictEqual(a[0].locality, 'Delano, CA');
+  const pairs = new Set();
+  for (let d = 0; d < 20; d++) {
+    const date = new Date(Date.parse('2026-12-07T12:00:00Z') + d * 86400000).toISOString().slice(0, 10);
+    const g = N.groupForNight(date);
+    for (const x of N.areasForNight(date).filter((x) => N.TOWNS.includes(x.name))) pairs.add(`${x.name}/${g}`);
+  }
+  assert.strictEqual(pairs.size, N.TOWNS.length * N.ALL_GROUPS.length);
+});
+
+test('offset circles land the right way round', () => {
+  const c = { lat: 35.37, lng: -119.02 };
+  const ne = N.offsetPoint(c, 5.5, 5.5);
+  assert.ok(ne.lat > c.lat && ne.lng > c.lng);
+  assert.ok(Math.abs((ne.lat - c.lat) * 110.574 - 5.5) < 1e-9);
+});
+
+test('search calls can be lowered by env but never raised past 150', () => {
+  assert.strictEqual(N.maxSearch({}), 150);
+  assert.strictEqual(N.maxSearch({ NIGHTOPS_MAX_SEARCH: '60' }), 60);
+  assert.strictEqual(N.maxSearch({ NIGHTOPS_MAX_SEARCH: '9999' }), 150);
+});
+
+test('v2 night: geocodes each place once, tags rows with their area and town, stays inside the search budget', async () => {
+  const g = fakeGoogle({ perPage: 10, pages: 1 });
+  const db = fakeDb();
+  const s = await N.runNight(deps(g, db), opts({ nightDate: '2026-12-11', group: 'services' }));
+  assert.strictEqual(s.status, 'ok');
+  assert.strictEqual(g.calls.geocode, 3, 'Delano/Tehachapi pair is not tonight; 2 towns + Bakersfield');
+  const cats = Object.keys(N.CATS.services).length;
+  assert.strictEqual(g.calls.nearby, 7 * cats);
+  assert.ok(s.search_calls <= 150);
+  // The fake returns the same ids everywhere, so the first area (a town) claims them.
+  const town = s.areas[0];
+  assert.ok(db.rows.every((r) => r.area === town));
+  assert.ok(db.rows.filter((r) => r.status !== 'new').every((r) => r.locality === `${town}, CA`));
+});
+
+test('the search budget stops searching cleanly and says so', async () => {
+  const g = fakeGoogle({ perPage: 10 });
+  const db = fakeDb();
+  const s = await N.runNight(deps(g, db), opts({ nightDate: '2026-12-07', group: 'trades', maxSearch: 40 }));
+  assert.strictEqual(s.search_calls, 40);
+  assert.strictEqual(g.calls.geocode + g.calls.nearby, 40);
+  assert.match(s.note, /search budget of 40/);
+  assert.strictEqual(s.status, 'ok');
+  assert.ok(db.rows.length > 0, 'what was found is still written');
+});
+
+test('locality reads the city before the state and zip, wherever it sits', () => {
+  assert.strictEqual(N.splitLocality('1 Main St, Bakersfield, CA 93301, USA', 'x'), 'Bakersfield, CA');
+  assert.strictEqual(N.splitLocality('1430 Truxtun Ave 5th floor, Ste 2, Bakersfield, CA 93301, USA', 'x'), 'Bakersfield, CA');
+  assert.strictEqual(N.splitLocality('Delano, CA 93215, USA', 'x'), 'Delano, CA');
+  assert.strictEqual(N.splitLocality('', 'Taft, CA'), 'Taft, CA');
 });
